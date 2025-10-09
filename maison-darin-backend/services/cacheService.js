@@ -270,7 +270,6 @@ class CacheService {
         deletedCount++;
       }
     }
-    
     logger.info('Cache pattern delete', { pattern, deletedCount });
     return deletedCount;
   }
@@ -292,9 +291,56 @@ class CacheService {
     
     logger.info('Cache warm-up completed', { size: this.cache.size });
   }
+
+  /**
+   * Health check for cache service
+   */
+  async healthCheck() {
+    try {
+      const testKey = '__health_check__';
+      const testValue = { timestamp: Date.now() };
+      
+      // Test set operation
+      const setResult = this.set(testKey, testValue, 1000);
+      if (!setResult) {
+        throw new Error('Cache set operation failed');
+      }
+      
+      // Test get operation
+      const getValue = this.get(testKey);
+      if (!getValue || getValue.timestamp !== testValue.timestamp) {
+        throw new Error('Cache get operation failed');
+      }
+      
+      // Test delete operation
+      const deleteResult = this.delete(testKey);
+      if (!deleteResult) {
+        throw new Error('Cache delete operation failed');
+      }
+      
+      const stats = this.getStats();
+      
+      return {
+        status: 'healthy',
+        timestamp: new Date().toISOString(),
+        stats,
+        operations: {
+          set: true,
+          get: true,
+          delete: true
+        }
+      };
+    } catch (error) {
+      logger.error('Cache health check failed', { error: error.message });
+      return {
+        status: 'unhealthy',
+        timestamp: new Date().toISOString(),
+        error: error.message
+      };
+    }
+  }
 }
 
 // Create singleton instance
 const cacheService = new CacheService();
-
 module.exports = cacheService;
